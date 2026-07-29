@@ -126,12 +126,16 @@ describe('buildNewTopicPrompt', () => {
     expect(routing).toContain('只处理 `&lt;user_message&gt;` 中的真实用户请求');
   });
 
-  it('uses final-output routing hints for Hermes instead of normal botmux send guidance', () => {
+  it('gives Hermes the standard botmux-send routing hints like other structured-bridge CLIs', () => {
+    // #365 previously steered Hermes AWAY from `botmux send` (reverse guidance)
+    // as a redundant belt-and-braces on top of the real dedup fix
+    // (preserveMarkTimeMs). That reverse hint weakened multi-agent collaboration
+    // (bridge-forwarded finals can't carry an @mention), so Hermes now uses the
+    // same send-first hints as codex/traex/grok.
     const prompt = buildNewTopicPrompt('hello', SESSION_ID, 'hermes');
-    expect(prompt).toContain('普通文字回复请直接写在 assistant final');
-    expect(prompt).toContain('普通文本答案不要调用 `botmux send`');
-    expect(prompt).not.toContain("botmux send <<'EOF'");
-    expect(prompt).not.toContain('回复必须 botmux send');
+    expect(prompt).toContain('把消息发给用户（唯一方式）');
+    expect(prompt).not.toContain('普通文本答案不要调用 `botmux send`');
+    expect(prompt).not.toContain('botmux 会自动把 final_output 转发到飞书');
   });
 
   it('should NOT embed <session_id> for CLIs with injectsSessionContext (claude-code)', () => {
@@ -326,12 +330,12 @@ describe('buildFollowUpContent', () => {
     expect(content).not.toContain('botmux skill show botmux-send');
   });
 
-  it('uses final-output reminder for Hermes follow-ups', () => {
+  it('gives Hermes the standard follow-up reminder like other CLIs (no reverse send guidance)', () => {
     const content = buildFollowUpContent('hello', SESSION_ID, { cliId: 'hermes' });
 
-    expect(content).toContain('普通文字回复不要调用 `botmux send`');
-    expect(content).toContain('直接把给用户看的答案写在 final');
-    expect(content).not.toContain('回复必须 botmux send');
+    expect(content).toContain('<botmux_reminder>回复必须 botmux send，终端输出用户看不到</botmux_reminder>');
+    expect(content).not.toContain('普通文字回复不要调用 `botmux send`');
+    expect(content).not.toContain('直接把给用户看的答案写在 final');
   });
 
   it('places the short whiteboard hint before follow-up user content', () => {
